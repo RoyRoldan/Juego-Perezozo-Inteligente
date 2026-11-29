@@ -11,4 +11,5 @@ pub enum Error {
     PetNotFound = 5,
     TooSoon = 6,
     EmptyName = 7,
+    NameTooLong = 8,
 }
