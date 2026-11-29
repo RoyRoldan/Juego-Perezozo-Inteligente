@@ -32,9 +32,30 @@
   <section class="card" id="pet" hidden>
     <div class="face" aria-hidden="true">🦥</div>
     <h2 id="petName"></h2>
+    <div class="stat"><span>Hambre</span><span id="hungerTxt"></span></div>
+    <div class="bar"><i id="hungerBar"></i></div>
+    <div class="stat"><span>Felicidad</span><span id="happyTxt"></span></div>
+    <div class="bar"><i id="happyBar"></i></div>
     <p id="petInfo"></p>
-    <button id="refresh">Actualizar</button>
+    <div class="row">
+      <button id="feedBtn" class="primary">Alimentar 🍃</button>
+      <button id="playBtn">Jugar 🌴</button>
+      <button id="refresh">Actualizar</button>
+    </div>
   </section>
+
+  <section class="card">
+    <h2>Hall of Fame</h2>
+    <p id="hall">Conecta tu wallet para ver los récords.</p>
+  </section>
+
+  <details class="card">
+    <summary>¿Cómo se juega?</summary>
+    <p>Adopta un perezoso y mantenlo vivo. <b>Alimentar</b> le da más vida y es lo único que la alarga.
+    <b>Jugar</b> lo pone feliz y le da experiencia, pero no lo alimenta, y con mucha hambre no puede jugar.
+    Entre acción y acción hay una pausa corta. Si pasa demasiado tiempo sin comer, se va a la selva
+    (sus datos expiran) y puedes adoptar otro. Tu récord de tiempo vivo se guarda para siempre.</p>
+  </details>
 </main>
 <script type="module" src="/src/main.ts"></script>
 </body>
