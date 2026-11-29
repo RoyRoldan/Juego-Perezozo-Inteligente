@@ -87,7 +87,7 @@ fn consultar_sin_inicializar_da_error() {
     assert_eq!(client.try_get_config(), Err(Ok(Error::NotInitialized)));
 }
 
-
+// ---------------- Commit 10: adopt y get_pet ----------------
 
 #[test]
 fn adopt_crea_el_perezoso() {
@@ -136,7 +136,7 @@ fn sin_perezoso_da_error() {
     assert_eq!(client.try_get_pet(&ana), Err(Ok(Error::PetNotFound)));
 }
 
-
+// ---------------- Commit 11: el tiempo y el TTL ----------------
 
 #[test]
 fn el_hambre_crece_con_el_tiempo() {
@@ -166,7 +166,7 @@ fn si_no_come_el_perezoso_se_va_a_la_selva() {
     assert_eq!(client.get_pet(&ana).name, nombre(&env, "Nuevo"));
 }
 
-
+// ---------------- Commit 14: feed ----------------
 
 #[test]
 fn alimentar_renueva_la_vida() {
@@ -205,7 +205,7 @@ fn alimentar_sin_perezoso_da_error() {
     assert_eq!(client.try_feed(&ana), Err(Ok(Error::PetNotFound)));
 }
 
-
+// ---------------- Commit 15: la pausa ----------------
 
 #[test]
 fn la_pausa_impide_alimentar_seguido() {
@@ -221,6 +221,7 @@ fn la_pausa_impide_alimentar_seguido() {
     client.feed(&ana);
 }
 
+// ---------------- Commit 17: play ----------------
 
 #[test]
 fn jugar_sube_felicidad_y_xp() {
@@ -264,4 +265,74 @@ fn las_pausas_son_independientes() {
     client.feed(&ana);
     client.play(&ana); // comer no bloquea jugar
     assert_eq!(client.try_play(&ana), Err(Ok(Error::TooSoon)));
+}
+
+// ---------------- Hall of Fame (almacenamiento persistente) ----------------
+
+#[test]
+fn sin_historial_el_record_es_cero() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    assert_eq!(client.get_record(&ana), 0);
+    assert_eq!(client.get_best(), None);
+}
+
+#[test]
+fn comer_y_jugar_actualizan_el_record() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    avanzar(&env, 200);
+    client.play(&ana);
+    assert_eq!(client.get_record(&ana), 200);
+
+    avanzar(&env, 300);
+    client.feed(&ana);
+    assert_eq!(client.get_record(&ana), 500);
+}
+
+#[test]
+fn el_record_sobrevive_a_la_muerte_del_perezoso() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    avanzar(&env, 500);
+    client.feed(&ana);
+
+    // Se va a la selva: el dato temporal expira...
+    avanzar(&env, VIDA + 1);
+    assert_eq!(client.try_get_pet(&ana), Err(Ok(Error::PetNotFound)));
+
+    // ...pero el récord, guardado en almacenamiento persistente, sigue ahí.
+    assert_eq!(client.get_record(&ana), 500);
+}
+
+#[test]
+fn el_hall_of_fame_guarda_al_mejor() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    let beto = Address::generate(&env);
+
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+    avanzar(&env, 300);
+    client.feed(&ana);
+    let best = client.get_best().unwrap();
+    assert_eq!(best.owner, ana);
+    assert_eq!(best.age, 300);
+
+    // Beto adopta y no supera a Ana todavía.
+    client.adopt(&beto, &nombre(&env, "Lento"));
+    avanzar(&env, 100);
+    client.feed(&beto);
+    assert_eq!(client.get_best().unwrap().owner, ana);
+
+    // Beto sigue vivo y ahora la supera.
+    avanzar(&env, 500);
+    client.feed(&beto);
+    let best = client.get_best().unwrap();
+    assert_eq!(best.owner, beto);
+    assert_eq!(best.name, nombre(&env, "Lento"));
+    assert_eq!(best.age, 600);
 }
