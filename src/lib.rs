@@ -123,6 +123,27 @@ impl SlothContract {
         storage::extend_instance(&env);
         Ok(())
     }
-    }
 
-    
+  
+    /// Juega con el perezoso: sube felicidad y xp, pero NO alarga su vida.
+    pub fn play(env: Env, owner: Address) -> Result<(), Error> {
+        owner.require_auth();
+        let config = storage::get_config(&env).ok_or(Error::NotInitialized)?;
+        let mut pet = storage::get_pet(&env, &owner).ok_or(Error::PetNotFound)?;
+        if storage::has_cooldown(&env, &owner, Action::Play) {
+            return Err(Error::TooSoon);
+        }
+        let hunger = hunger_of(env.ledger().sequence(), pet.last_fed, config.life);
+        if hunger >= MAX_HUNGER_TO_PLAY {
+            return Err(Error::TooHungry);
+        }
+
+        pet.happiness = core::cmp::min(100, pet.happiness + 15);
+        pet.xp += 10;
+        storage::set_pet(&env, &owner, &pet); // set sin renovar: la vida no cambia
+        storage::start_cooldown(&env, &owner, Action::Play, config.cooldown);
+        storage::extend_instance(&env);
+        Ok(())
+    }
+   
+}
