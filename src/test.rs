@@ -137,3 +137,30 @@ fn sin_perezoso_da_error() {
 }
 
 
+#[test]
+fn el_hambre_crece_con_el_tiempo() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    avanzar(&env, VIDA / 2);
+    let p = client.get_pet(&ana);
+    assert_eq!(p.hunger, 50);
+    assert_eq!(p.ledgers_left, VIDA / 2);
+    assert_eq!(p.age, VIDA / 2);
+}
+
+#[test]
+fn si_no_come_el_perezoso_se_va_a_la_selva() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    // Pasa toda su vida sin comer: el dato temporal expira solo.
+    avanzar(&env, VIDA + 1);
+    assert_eq!(client.try_get_pet(&ana), Err(Ok(Error::PetNotFound)));
+
+    // Y se puede adoptar uno nuevo.
+    client.adopt(&ana, &nombre(&env, "Nuevo"));
+    assert_eq!(client.get_pet(&ana).name, nombre(&env, "Nuevo"));
+}
