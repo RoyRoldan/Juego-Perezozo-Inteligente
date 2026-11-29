@@ -1,17 +1,22 @@
 use soroban_sdk::{contracttype, Address, Env};
 
-use crate::types::{Action, Config, Pet};
+use crate::types::{Action, BestPet, Config, Pet};
 
 // Un ledger dura unos 5 segundos: 17_280 ledgers son aproximadamente un día.
 const DAY_IN_LEDGERS: u32 = 17_280;
 const INSTANCE_EXTEND_TO: u32 = 30 * DAY_IN_LEDGERS;
 const INSTANCE_THRESHOLD: u32 = INSTANCE_EXTEND_TO - DAY_IN_LEDGERS;
+// Los récords tienen que durar: se renuevan por 30 días cada vez que se leen o cambian.
+const RECORD_EXTEND_TO: u32 = 30 * DAY_IN_LEDGERS;
+const RECORD_THRESHOLD: u32 = RECORD_EXTEND_TO - DAY_IN_LEDGERS;
 
 #[contracttype]
 pub enum DataKey {
     Config,
     Pet(Address),
     Cooldown(Address, Action),
+    Record(Address),
+    Best,
 }
 
 // ---- Instancia: datos globales y pequeños, se renuevan en cada llamada ----
@@ -70,4 +75,41 @@ pub fn start_cooldown(env: &Env, owner: &Address, action: Action, cooldown: u32)
     let key = DataKey::Cooldown(owner.clone(), action);
     env.storage().temporary().set(&key, &true);
     env.storage().temporary().extend_ttl(&key, cooldown, cooldown);
+}
+
+// ---- Persistente: el Hall of Fame. Sobrevive a la muerte del perezoso ----
+
+fn extend_record(env: &Env, key: &DataKey) {
+    env.storage()
+        .persistent()
+        .extend_ttl(key, RECORD_THRESHOLD, RECORD_EXTEND_TO);
+}
+
+/// Mayor edad (en ledgers) que alcanzó un perezoso de este jugador. 0 si nunca jugó.
+pub fn get_record(env: &Env, owner: &Address) -> u32 {
+    let key = DataKey::Record(owner.clone());
+    let record: Option<u32> = env.storage().persistent().get(&key);
+    if record.is_some() {
+        extend_record(env, &key);
+    }
+    record.unwrap_or(0)
+}
+
+pub fn set_record(env: &Env, owner: &Address, age: u32) {
+    let key = DataKey::Record(owner.clone());
+    env.storage().persistent().set(&key, &age);
+    extend_record(env, &key);
+}
+
+pub fn get_best(env: &Env) -> Option<BestPet> {
+    let best: Option<BestPet> = env.storage().persistent().get(&DataKey::Best);
+    if best.is_some() {
+        extend_record(env, &DataKey::Best);
+    }
+    best
+}
+
+pub fn set_best(env: &Env, best: &BestPet) {
+    env.storage().persistent().set(&DataKey::Best, best);
+    extend_record(env, &DataKey::Best);
 }

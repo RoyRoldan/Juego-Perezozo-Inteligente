@@ -44,3 +44,13 @@ pub enum Action {
     Feed,
     Play,
 }
+
+/// El mejor perezoso de todos los jugadores (Hall of Fame).
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BestPet {
+    pub owner: Address,
+    pub name: String,
+    /// Ledgers que llegó a vivir.
+    pub age: u32,
+}
