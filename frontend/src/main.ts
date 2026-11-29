@@ -2,7 +2,10 @@ import { Buffer } from "buffer";
 (window as any).Buffer = Buffer;
 
 import { StellarWalletsKit } from "@jsr/creit-tech__stellar-wallets-kit/sdk";
-import { defaultModules } from "@jsr/creit-tech__stellar-wallets-kit/modules/utils";
+import { FreighterModule } from "@jsr/creit-tech__stellar-wallets-kit/modules/freighter";
+import { xBullModule } from "@jsr/creit-tech__stellar-wallets-kit/modules/xbull";
+import { LobstrModule } from "@jsr/creit-tech__stellar-wallets-kit/modules/lobstr";
+import { AlbedoModule } from "@jsr/creit-tech__stellar-wallets-kit/modules/albedo";
 import { Client, networks } from "perezoso"; // bindings generados con la Stellar CLI
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
@@ -30,9 +33,10 @@ const explicar = (e: unknown): string => {
   return nombre && ERRORES[nombre] ? ERRORES[nombre] : "Error: " + texto;
 };
 
-// Wallets: un solo selector para Freighter, xBull, Lobstr, Albedo y más
+// Wallets: un solo selector. Elegimos las principales (no defaultModules, que
+// carga también wallets con dependencias extra que no necesitamos).
 StellarWalletsKit.init({
-  modules: defaultModules(),
+  modules: [new FreighterModule(), new xBullModule(), new LobstrModule(), new AlbedoModule()],
   network: networks.testnet.networkPassphrase as any,
 });
 
@@ -55,7 +59,7 @@ const leer = (tx: any) => {
   return r;
 };
 
-// =====  conectar la wallet =====
+// ===== commit 26: conectar la wallet =====
 $("connect").onclick = async () => {
   try {
     const { address: cuenta } = await StellarWalletsKit.authModal(); // abre el selector
@@ -82,6 +86,7 @@ const tiempo = (ledgers: number) => {
   const h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60);
   return h > 0 ? `${h} h ${m} min` : `${m} min`;
 };
+const corta = (a: string) => a.slice(0, 6) + "…" + a.slice(-4);
 
 async function cargar() {
   if (!client) return;
@@ -90,28 +95,56 @@ async function cargar() {
     $("adopt").hidden = true;
     $("pet").hidden = false;
     $("petName").textContent = p.name;
+    $("hungerTxt").textContent = p.hunger + "%";
+    $("happyTxt").textContent = String(p.happiness);
+    $("hungerBar").style.width = Math.min(100, p.hunger) + "%";
+    $("happyBar").style.width = Math.min(100, p.happiness) + "%";
     $("petInfo").textContent =
-      `Hambre: ${p.hunger}%\nFelicidad: ${p.happiness}\nExperiencia: ${p.xp}\n` +
-      `Le quedan ${tiempo(Number(p.ledgers_left))} sin comer`;
+      `Experiencia: ${p.xp}\nLe quedan ${tiempo(Number(p.ledgers_left))} sin comer`;
   } catch (e) {
     $("pet").hidden = true;
     $("adopt").hidden = false;
     const texto = explicar(e);
-    if (!texto.includes("adopta")) say(texto); // "no tienes perezoso" es normal, no un error
-    else say("No tienes un perezoso vivo. ¡Adopta uno!");
+    say(texto.includes("adopta") ? "No tienes un perezoso vivo. ¡Adopta uno!" : texto);
   }
+  await cargarHall();
 }
 
-$("adoptBtn").onclick = async () => {
+// ===== Hall of Fame (almacenamiento persistente en el contrato) =====
+async function cargarHall() {
+  try {
+    const best: any = leer(await call("get_best", {}));
+    const mio = Number(leer(await call("get_record", { owner: address })));
+    $("hall").textContent = best
+      ? `Mejor perezoso: ${best.name} (${tiempo(Number(best.age))}) de ${corta(best.owner)}\nTu récord: ${tiempo(mio)}`
+      : "Todavía no hay récords. ¡Sé el primero!";
+  } catch { /* si falla la consulta, dejamos el texto anterior */ }
+}
+
+// ===== acciones: adoptar, alimentar y jugar =====
+const ocupado = (v: boolean) =>
+  ["adoptBtn", "feedBtn", "playBtn"].forEach((id) => (($(id) as HTMLButtonElement).disabled = v));
+
+const enviar = async (nombre: string, args: object, ok: string) => {
   if (!client) return say("Conecta tu wallet primero.");
-  const nombre = ($("name") as HTMLInputElement).value.trim();
+  ocupado(true);
   try {
     say("Firma la transacción en tu wallet…");
-    const tx = await call("adopt", { owner: address, name: nombre });
+    const tx = await call(nombre, args);
     await tx.signAndSend();
-    say(`¡${nombre} llegó a tu casa! 🦥`);
+    say(ok);
     await cargar();
   } catch (e) { say(explicar(e)); }
+  finally { ocupado(false); }
 };
 
+$("adoptBtn").onclick = () => {
+  const nombre = ($("name") as HTMLInputElement).value.trim();
+  enviar("adopt", { owner: address, name: nombre }, `¡${nombre} llegó a tu casa! 🦥`);
+};
+$("feedBtn").onclick = () => enviar("feed", { owner: address }, "¡Ñam! Tu perezoso comió y ganó vida. 🍃");
+$("playBtn").onclick = () => enviar("play", { owner: address }, "¡Jugaron un rato! Está más feliz. 🌴");
 $("refresh").onclick = () => cargar();
+
+// ===== se actualiza solo cada 15 segundos =====
+setInterval(() => { if (client && !document.hidden) cargar(); }, 15000);
