@@ -87,7 +87,7 @@ fn consultar_sin_inicializar_da_error() {
     assert_eq!(client.try_get_config(), Err(Ok(Error::NotInitialized)));
 }
 
-// ---------------- Commit 10: adopt y get_pet ----------------
+
 
 #[test]
 fn adopt_crea_el_perezoso() {
@@ -136,7 +136,7 @@ fn sin_perezoso_da_error() {
     assert_eq!(client.try_get_pet(&ana), Err(Ok(Error::PetNotFound)));
 }
 
-// ---------------- Commit 11: el tiempo y el TTL ----------------
+
 
 #[test]
 fn el_hambre_crece_con_el_tiempo() {
@@ -166,7 +166,7 @@ fn si_no_come_el_perezoso_se_va_a_la_selva() {
     assert_eq!(client.get_pet(&ana).name, nombre(&env, "Nuevo"));
 }
 
-// ---------------- Commit 14: feed ----------------
+
 
 #[test]
 fn alimentar_renueva_la_vida() {
@@ -219,4 +219,49 @@ fn la_pausa_impide_alimentar_seguido() {
     // Cuando la llave temporal de la pausa expira, se puede volver a alimentar.
     avanzar(&env, PAUSA + 1);
     client.feed(&ana);
+}
+
+
+#[test]
+fn jugar_sube_felicidad_y_xp() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    client.play(&ana);
+    let p = client.get_pet(&ana);
+    assert_eq!(p.happiness, 65);
+    assert_eq!(p.xp, 10);
+}
+
+#[test]
+fn jugar_no_alarga_la_vida() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    avanzar(&env, 100);
+    client.play(&ana);
+    assert_eq!(client.get_pet(&ana).ledgers_left, VIDA - 100);
+}
+
+#[test]
+fn con_mucha_hambre_no_puede_jugar() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    avanzar(&env, VIDA * 80 / 100); // 80% de hambre
+    assert_eq!(client.try_play(&ana), Err(Ok(Error::TooHungry)));
+}
+
+#[test]
+fn las_pausas_son_independientes() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    client.feed(&ana);
+    client.play(&ana); // comer no bloquea jugar
+    assert_eq!(client.try_play(&ana), Err(Ok(Error::TooSoon)));
 }
