@@ -29,6 +29,7 @@ fn update_records(env: &Env, owner: &Address, pet: &Pet) {
     let age = env.ledger().sequence().saturating_sub(pet.born);
     if age > storage::get_record(env, owner) {
         storage::set_record(env, owner, age);
+        events::new_record(env, owner, age); // [evento]
     }
     let beats_best = match storage::get_best(env) {
         Some(best) => age > best.age,
@@ -99,7 +100,7 @@ impl SlothContract {
 
         let now = env.ledger().sequence();
         let pet = Pet {
-            name,
+            name: name.clone(),
             born: now,
             last_fed: now,
             happiness: 50,
@@ -108,6 +109,7 @@ impl SlothContract {
         storage::set_pet(&env, &owner, &pet);
         storage::renew_pet(&env, &owner, config.life);
         storage::extend_instance(&env);
+        events::adopted(&env, &owner, &name); // [evento]
         Ok(())
     }
 
@@ -144,6 +146,7 @@ impl SlothContract {
         storage::set_pet(&env, &owner, &pet);
         storage::renew_pet(&env, &owner, config.life); // aquí se alarga su vida
         update_records(&env, &owner, &pet);
+        events::fed(&env, &owner, pet.happiness); // [evento]
         storage::start_cooldown(&env, &owner, Action::Feed, config.cooldown);
         storage::extend_instance(&env);
         Ok(())
@@ -167,6 +170,7 @@ impl SlothContract {
         pet.xp += 10;
         storage::set_pet(&env, &owner, &pet); // set sin renovar: la vida no cambia
         update_records(&env, &owner, &pet);
+        events::played(&env, &owner, pet.xp); // [evento]
         storage::start_cooldown(&env, &owner, Action::Play, config.cooldown);
         storage::extend_instance(&env);
         Ok(())
