@@ -55,7 +55,7 @@ const leer = (tx: any) => {
   return r;
 };
 
-// ===== commit 26: conectar la wallet =====
+// =====  conectar la wallet =====
 $("connect").onclick = async () => {
   try {
     const { address: cuenta } = await StellarWalletsKit.authModal(); // abre el selector
@@ -75,3 +75,43 @@ $("connect").onclick = async () => {
     await cargar();
   } catch (e) { say(explicar(e)); }
 };
+
+// ===== mostrar el perezoso o ofrecer adoptar =====
+const tiempo = (ledgers: number) => {
+  const seg = ledgers * 5; // 1 ledger ≈ 5 segundos
+  const h = Math.floor(seg / 3600), m = Math.floor((seg % 3600) / 60);
+  return h > 0 ? `${h} h ${m} min` : `${m} min`;
+};
+
+async function cargar() {
+  if (!client) return;
+  try {
+    const p: any = leer(await call("get_pet", { owner: address }));
+    $("adopt").hidden = true;
+    $("pet").hidden = false;
+    $("petName").textContent = p.name;
+    $("petInfo").textContent =
+      `Hambre: ${p.hunger}%\nFelicidad: ${p.happiness}\nExperiencia: ${p.xp}\n` +
+      `Le quedan ${tiempo(Number(p.ledgers_left))} sin comer`;
+  } catch (e) {
+    $("pet").hidden = true;
+    $("adopt").hidden = false;
+    const texto = explicar(e);
+    if (!texto.includes("adopta")) say(texto); // "no tienes perezoso" es normal, no un error
+    else say("No tienes un perezoso vivo. ¡Adopta uno!");
+  }
+}
+
+$("adoptBtn").onclick = async () => {
+  if (!client) return say("Conecta tu wallet primero.");
+  const nombre = ($("name") as HTMLInputElement).value.trim();
+  try {
+    say("Firma la transacción en tu wallet…");
+    const tx = await call("adopt", { owner: address, name: nombre });
+    await tx.signAndSend();
+    say(`¡${nombre} llegó a tu casa! 🦥`);
+    await cargar();
+  } catch (e) { say(explicar(e)); }
+};
+
+$("refresh").onclick = () => cargar();
