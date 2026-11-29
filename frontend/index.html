@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Perezoso Pura Vida</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Perezoso Pura Vida</h1>
+    <p>Cuida a tu perezoso en Stellar. Si lo descuidas, se va a la selva.</p>
+  </header>
+
+  <div id="msg" role="status">Conecta tu wallet para empezar.</div>
+
+  <section class="card" id="wallet">
+    <button id="connect" class="primary">Conectar wallet</button>
+    <span id="account"></span>
+  </section>
+
+  <section class="card" id="adopt" hidden>
+    <h2>Adopta un perezoso</h2>
+    <p>No tienes ninguno vivo. Ponle nombre y empieza.</p>
+    <div class="row">
+      <input id="name" maxlength="24" placeholder="Nombre (hasta 24 letras)">
+      <button id="adoptBtn" class="primary">Adoptar</button>
+    </div>
+  </section>
+
+  <section class="card" id="pet" hidden>
+    <div class="face" aria-hidden="true">🦥</div>
+    <h2 id="petName"></h2>
+    <p id="petInfo"></p>
+    <button id="refresh">Actualizar</button>
+  </section>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
