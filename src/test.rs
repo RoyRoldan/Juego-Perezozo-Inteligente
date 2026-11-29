@@ -205,3 +205,18 @@ fn alimentar_sin_perezoso_da_error() {
     assert_eq!(client.try_feed(&ana), Err(Ok(Error::PetNotFound)));
 }
 
+
+
+#[test]
+fn la_pausa_impide_alimentar_seguido() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    client.feed(&ana);
+    assert_eq!(client.try_feed(&ana), Err(Ok(Error::TooSoon)));
+
+    // Cuando la llave temporal de la pausa expira, se puede volver a alimentar.
+    avanzar(&env, PAUSA + 1);
+    client.feed(&ana);
+}
