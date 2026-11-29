@@ -12,7 +12,7 @@ pub struct Config {
 }
 
 /// El perezoso tal como se guarda (almacenamiento temporal).
-#[contracttype]S
+#[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Pet {
     pub name: String,
