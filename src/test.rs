@@ -136,6 +136,7 @@ fn sin_perezoso_da_error() {
     assert_eq!(client.try_get_pet(&ana), Err(Ok(Error::PetNotFound)));
 }
 
+// ---------------- Commit 11: el tiempo y el TTL ----------------
 
 #[test]
 fn el_hambre_crece_con_el_tiempo() {
@@ -164,3 +165,43 @@ fn si_no_come_el_perezoso_se_va_a_la_selva() {
     client.adopt(&ana, &nombre(&env, "Nuevo"));
     assert_eq!(client.get_pet(&ana).name, nombre(&env, "Nuevo"));
 }
+
+// ---------------- Commit 14: feed ----------------
+
+#[test]
+fn alimentar_renueva_la_vida() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    avanzar(&env, VIDA / 2);
+    client.feed(&ana);
+
+    let p = client.get_pet(&ana);
+    assert_eq!(p.hunger, 0);
+    assert_eq!(p.ledgers_left, VIDA);
+    assert_eq!(p.happiness, 60);
+    assert_eq!(p.xp, 5);
+}
+
+#[test]
+fn alimentar_alarga_la_vida_mas_alla_de_la_original() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    avanzar(&env, VIDA / 2);
+    client.feed(&ana);
+
+    // Ya pasó más de una vida completa desde que nació, pero comió a la mitad.
+    avanzar(&env, VIDA - 1);
+    assert_eq!(client.get_pet(&ana).name, nombre(&env, "Pancho"));
+}
+
+#[test]
+fn alimentar_sin_perezoso_da_error() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    assert_eq!(client.try_feed(&ana), Err(Ok(Error::PetNotFound)));
+}
+

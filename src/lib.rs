@@ -11,11 +11,21 @@ mod test;
 
 use errors::Error;
 use soroban_sdk::{contract, contractimpl, Address, Env, String};
-use types::{Config, Pet, PetStatus};
+use types::{Action, Config, Pet, PetStatus};
 
 // Tope de vida configurable: 7 días, bien por debajo del máximo de la red.
 const MAX_LIFE: u32 = 7 * 17_280;
 const MAX_NAME_LEN: u32 = 24;
+// El almacenamiento temporal dura como mínimo unos 16 ledgers, así que una pausa
+// más corta no se podría respetar.
+const MIN_COOLDOWN: u32 = 20;
+// A partir de este nivel de hambre el perezoso está muy débil para jugar.
+const MAX_HUNGER_TO_PLAY: u32 = 80;
+
+fn hunger_of(now: u32, last_fed: u32, life: u32) -> u32 {
+    let since_fed = now.saturating_sub(last_fed);
+    core::cmp::min(100u64, since_fed as u64 * 100 / life as u64) as u32
+}
 
 #[contract]
 pub struct SlothContract;
@@ -34,7 +44,7 @@ impl SlothContract {
         if storage::get_config(&env).is_some() {
             return Err(Error::AlreadyInitialized);
         }
-        if life == 0 || cooldown == 0 || cooldown >= life || life > MAX_LIFE {
+        if life == 0 || cooldown < MIN_COOLDOWN || cooldown >= life || life > MAX_LIFE {
             return Err(Error::InvalidConfig);
         }
         admin.require_auth();
@@ -84,7 +94,7 @@ impl SlothContract {
 
         let now = env.ledger().sequence();
         let since_fed = now.saturating_sub(pet.last_fed);
-        let hunger = core::cmp::min(100u64, since_fed as u64 * 100 / config.life as u64) as u32;
+        let hunger = hunger_of(now, pet.last_fed, config.life);
 
         Ok(PetStatus {
             name: pet.name,
@@ -95,4 +105,24 @@ impl SlothContract {
             ledgers_left: config.life.saturating_sub(since_fed),
         })
     }
-}
+    /// Alimenta al perezoso: vuelve a tener `life` ledgers de vida (se renueva su TTL).
+    pub fn feed(env: Env, owner: Address) -> Result<(), Error> {
+        owner.require_auth();
+        let config = storage::get_config(&env).ok_or(Error::NotInitialized)?;
+        let mut pet = storage::get_pet(&env, &owner).ok_or(Error::PetNotFound)?;
+        if storage::has_cooldown(&env, &owner, Action::Feed) {
+            return Err(Error::TooSoon);
+        }
+
+        pet.last_fed = env.ledger().sequence();
+        pet.happiness = core::cmp::min(100, pet.happiness + 10);
+        pet.xp += 5;
+        storage::set_pet(&env, &owner, &pet);
+        storage::renew_pet(&env, &owner, config.life); // aquí se alarga su vida
+        storage::start_cooldown(&env, &owner, Action::Feed, config.cooldown);
+        storage::extend_instance(&env);
+        Ok(())
+    }
+    }
+
+    
