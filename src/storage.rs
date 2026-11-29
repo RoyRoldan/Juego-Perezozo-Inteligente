@@ -1,6 +1,6 @@
 use soroban_sdk::{contracttype, Address, Env};
 
-use crate::types::{Config, Pet};
+use crate::types::{Action, Config, Pet};
 
 // Un ledger dura unos 5 segundos: 17_280 ledgers son aproximadamente un día.
 const DAY_IN_LEDGERS: u32 = 17_280;
@@ -11,6 +11,7 @@ const INSTANCE_THRESHOLD: u32 = INSTANCE_EXTEND_TO - DAY_IN_LEDGERS;
 pub enum DataKey {
     Config,
     Pet(Address),
+    Cooldown(Address, Action),
 }
 
 // ---- Instancia: datos globales y pequeños, se renuevan en cada llamada ----
@@ -53,4 +54,20 @@ pub fn renew_pet(env: &Env, owner: &Address, life: u32) {
     env.storage()
         .temporary()
         .extend_ttl(&DataKey::Pet(owner.clone()), life, life);
+}
+
+// ---- Temporal: pausas entre acciones ----
+// Una llave que existe solo `cooldown` ledgers. Cuando expira, la acción vuelve a estar
+// disponible sin que ningún código tenga que limpiar nada.
+
+pub fn has_cooldown(env: &Env, owner: &Address, action: Action) -> bool {
+    env.storage()
+        .temporary()
+        .has(&DataKey::Cooldown(owner.clone(), action))
+}
+
+pub fn start_cooldown(env: &Env, owner: &Address, action: Action, cooldown: u32) {
+    let key = DataKey::Cooldown(owner.clone(), action);
+    env.storage().temporary().set(&key, &true);
+    env.storage().temporary().extend_ttl(&key, cooldown, cooldown);
 }

@@ -12,4 +12,5 @@ pub enum Error {
     TooSoon = 6,
     EmptyName = 7,
     NameTooLong = 8,
+    TooHungry = 9,
 }
