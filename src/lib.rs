@@ -4,6 +4,7 @@
 //! Su vida depende del TTL del almacenamiento: si nadie lo alimenta, se va a la selva.
 
 mod errors;
+mod events;
 mod storage;
 mod types;
 #[cfg(test)]
