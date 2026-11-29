@@ -1,7 +1,10 @@
 #![cfg(test)]
 
 use super::*;
-use soroban_sdk::{testutils::Address as _, Address, Env};
+use soroban_sdk::{
+    testutils::{Address as _, Ledger},
+    Address, Env, String,
+};
 
 // Valores de prueba: vida de 2 horas y pausa de 5 minutos (1 ledger ≈ 5 s).
 const VIDA: u32 = 1_440;
@@ -15,6 +18,18 @@ fn setup() -> (Env, SlothContractClient<'static>, Address) {
     let admin = Address::generate(&env);
     client.initialize(&admin, &VIDA, &PAUSA);
     (env, client, admin)
+}
+
+fn nombre(env: &Env, texto: &str) -> String {
+    String::from_str(env, texto)
+}
+
+// Mueve el reloj del ledger: cuenta de ledgers (TTL) y segundos.
+fn avanzar(env: &Env, ledgers: u32) {
+    env.ledger().with_mut(|li| {
+        li.sequence_number += ledgers;
+        li.timestamp += ledgers as u64 * 5;
+    });
 }
 
 #[test]
@@ -50,17 +65,14 @@ fn configuracion_invalida() {
     let client = SlothContractClient::new(&env, &id);
     let admin = Address::generate(&env);
 
-    // La pausa no puede ser mayor o igual que la vida.
     assert_eq!(
         client.try_initialize(&admin, &100, &100),
         Err(Ok(Error::InvalidConfig))
     );
-    // Valores en cero.
     assert_eq!(
         client.try_initialize(&admin, &0, &0),
         Err(Ok(Error::InvalidConfig))
     );
-    // Vida mayor al tope de 7 días.
     assert_eq!(
         client.try_initialize(&admin, &1_000_000, &60),
         Err(Ok(Error::InvalidConfig))
@@ -74,3 +86,54 @@ fn consultar_sin_inicializar_da_error() {
     let client = SlothContractClient::new(&env, &id);
     assert_eq!(client.try_get_config(), Err(Ok(Error::NotInitialized)));
 }
+
+// ---------------- Commit 10: adopt y get_pet ----------------
+
+#[test]
+fn adopt_crea_el_perezoso() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    let p = client.get_pet(&ana);
+    assert_eq!(p.name, nombre(&env, "Pancho"));
+    assert_eq!(p.age, 0);
+    assert_eq!(p.hunger, 0);
+    assert_eq!(p.happiness, 50);
+    assert_eq!(p.xp, 0);
+    assert_eq!(p.ledgers_left, VIDA);
+}
+
+#[test]
+fn no_se_adoptan_dos_perezosos() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    client.adopt(&ana, &nombre(&env, "Pancho"));
+
+    let res = client.try_adopt(&ana, &nombre(&env, "Otro"));
+    assert_eq!(res, Err(Ok(Error::AlreadyHasPet)));
+}
+
+#[test]
+fn nombre_invalido() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+
+    assert_eq!(
+        client.try_adopt(&ana, &nombre(&env, "")),
+        Err(Ok(Error::EmptyName))
+    );
+    assert_eq!(
+        client.try_adopt(&ana, &nombre(&env, "aaaaaaaaaaaaaaaaaaaaaaaaa")), // 25 letras
+        Err(Ok(Error::NameTooLong))
+    );
+}
+
+#[test]
+fn sin_perezoso_da_error() {
+    let (env, client, _admin) = setup();
+    let ana = Address::generate(&env);
+    assert_eq!(client.try_get_pet(&ana), Err(Ok(Error::PetNotFound)));
+}
+
+
