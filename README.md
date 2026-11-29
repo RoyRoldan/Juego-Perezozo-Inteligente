@@ -15,4 +15,4 @@ _(pendiente)_
 
 ## Dirección del contrato en Testnet
 
-_(pendiente)_
+CDLUHBY7O5HI5Q6OO6LBHBURHDBV2A6O3WQTSV77WFJMADNXDMLIF4VG
